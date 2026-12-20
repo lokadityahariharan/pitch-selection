@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pitch Selection Engine</title>
+    <meta
+      name="description"
+      content="What should the pitcher throw next, and where? A pitch recommendation engine learned from 2 million MLB Statcast pitches."
+    />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <p class="eyebrow">Baseball analytics</p>
+        <h1>Pitch Selection Engine</h1>
+        <p class="lede">
+          What should the pitcher throw next, and where? Pick a matchup and a game situation, and the engine scores every
+          pitch in the arsenal at every location, learned from <span id="nPitches">2 million</span> MLB pitches.
+        </p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="panel matchup" aria-label="Matchup">
+        <label class="field grow">
+          <span class="label">Pitcher</span>
+          <input id="pitcher" list="pitcherList" autocomplete="off" spellcheck="false" placeholder="Search pitchers" />
+          <datalist id="pitcherList"></datalist>
+        </label>
+        <span class="vs" aria-hidden="true">vs</span>
+        <label class="field grow">
+          <span class="label">Batter</span>
+          <input id="batter" list="batterList" autocomplete="off" spellcheck="false" placeholder="Search batters" />
+          <datalist id="batterList"></datalist>
+        </label>
+        <p class="who" id="who"></p>
+      </section>
+      <p class="notice" id="notice" hidden></p>
+
+      <section class="panel situation" aria-label="Situation">
+        <div class="field">
+          <span class="label">Count</span>
+          <div class="count">
+            <div class="seg" id="balls" role="radiogroup" aria-label="Balls">
+              <button data-v="0" role="radio">0</button><button data-v="1" role="radio">1</button
+              ><button data-v="2" role="radio">2</button><button data-v="3" role="radio">3</button>
+            </div>
+            <span class="dash">–</span>
+            <div class="seg" id="strikes" role="radiogroup" aria-label="Strikes">
+              <button data-v="0" role="radio">0</button><button data-v="1" role="radio">1</button
+              ><button data-v="2" role="radio">2</button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Outs</span>
+          <div class="seg" id="outs" role="radiogroup" aria-label="Outs">
+            <button data-v="0" role="radio">0</button><button data-v="1" role="radio">1</button
+            ><button data-v="2" role="radio">2</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Runners</span>
+          <svg class="diamond" id="bases" viewBox="0 0 96 64" role="group" aria-label="Runners on base">
+            <title>Click a base to toggle a runner</title>
+            <rect class="base" data-b="2" x="38" y="4" width="20" height="20" transform="rotate(45 48 14)" tabindex="0" role="checkbox" aria-label="Runner on second" />
+            <rect class="base" data-b="3" x="10" y="32" width="20" height="20" transform="rotate(45 20 42)" tabindex="0" role="checkbox" aria-label="Runner on third" />
+            <rect class="base" data-b="1" x="66" y="32" width="20" height="20" transform="rotate(45 76 42)" tabindex="0" role="checkbox" aria-label="Runner on first" />
+          </svg>
+        </div>
+        <div class="field">
+          <span class="label">Times through order</span>
+          <div class="seg" id="tto" role="radiogroup" aria-label="Times through the order">
+            <button data-v="1" role="radio">1st</button><button data-v="2" role="radio">2nd</button
+            ><button data-v="3" role="radio">3rd+</button>
+          </div>
+        </div>
+        <div class="field grow ab">
+          <span class="label">This at-bat</span>
+          <div class="ab-log" id="abLog"></div>
+        </div>
+      </section>
+
+      <section class="board" aria-live="polite">
+        <div class="call" id="call">
+          <p class="call-eyebrow">Loading model…</p>
+        </div>
+
+        <div class="grid">
+          <div class="panel zone-card">
+            <div class="zone-head">
+              <h2 id="zoneTitle">Location</h2>
+              <div class="seg small-seg" id="pitchPick" role="radiogroup" aria-label="Pitch to map"></div>
+            </div>
+            <svg id="zone" viewBox="0 0 360 400" role="img" aria-labelledby="zoneDesc">
+              <title id="zoneDesc">Strike zone from the catcher's view, colored by runs saved per 100 pitches</title>
+            </svg>
+            <div class="legend" id="legend"></div>
+            <p class="hint">Tap a zone to log this pitch there, then pick the result.</p>
+            <div class="logger" id="logger" hidden>
+              <span class="label" id="loggerTitle"></span>
+              <div class="logger-buttons">
+                <button data-r="ball">Ball</button>
+                <button data-r="called">Called strike</button>
+                <button data-r="whiff">Swinging strike</button>
+                <button data-r="foul">Foul</button>
+                <button data-r="in_play">In play</button>
+                <button data-r="cancel" class="ghost">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel table-card">
+            <h2>Arsenal ranking</h2>
+            <p class="muted small" id="tableCaption"></p>
+            <div class="table-scroll">
+              <table class="rank" id="rank"></table>
+            </div>
+            <div class="outcomes" id="outcomes"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="notes">
+        <h2>Scouting report</h2>
+        <ul id="notes"></ul>
+      </section>
+
+      <section class="method">
+        <h2>How it works</h2>
+        <div class="method-grid">
+          <div>
+            <p>
+              Every pitch from the 2024–2026 MLB seasons (regular season and postseason) in
+              <a href="https://baseballsavant.mlb.com/statcast_search" target="_blank" rel="noopener">Statcast</a> records the pitch
+              type, where it crossed the plate, the count, base-out state, and what happened. Two multinomial logistic regressions learn
+              from them:
+            </p>
+            <ol>
+              <li><strong>Result model:</strong> P(ball, called strike, swinging strike, foul, hit-by-pitch, in play).</li>
+              <li><strong>Contact model:</strong> P(out, single, extra-base hit, home run | in play).</li>
+            </ol>
+            <p>
+              Both use the pitch type and location; count; platoon; base-out state; times through the order; the
+              <strong>previous pitch</strong> of the at-bat (type, height and result); the pitcher's velocity and movement on that
+              pitch; and pitcher- and batter-specific effects for players with at least 1,000 pitches.
+            </p>
+            <p>
+              Each outcome is worth a different number of runs depending on the count, outs and runners (a ball in a 3–2 count with
+              the bases loaded forces in a run). Weighting the outcome probabilities by those
+              <strong>run values</strong> gives every pitch-and-location an expected run value. The ranking averages it over where
+              the pitcher actually puts that pitch in this count, so a pitch they can't command isn't credited with a perfect spot.
+              The recommended spot is the best zone among those the pitcher reaches at least 5% of the time.
+            </p>
+            <p class="muted">
+              Caveats: batters adjust, so always throwing the top pitch would stop working. Treat the ranking as where the value is,
+              and keep mixing. Locations are where pitches ended up, not where the catcher set up.
+            </p>
+          </div>
+          <div>
+            <h3>Out-of-sample accuracy</h3>
+            <p class="muted small" id="evalCaption"></p>
+            <table class="eval" id="evalTable"></table>
+            <p class="muted small">Log loss on games the model never saw. Lower is better.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <p>
+        Data: MLB Statcast via <a href="https://baseballsavant.mlb.com" target="_blank" rel="noopener">Baseball Savant</a>, downloaded with
+        <a href="https://github.com/jldbc/pybaseball" target="_blank" rel="noopener">pybaseball</a>; player names from the
+        <a href="https://github.com/chadwickbureau/register" target="_blank" rel="noopener">Chadwick Bureau register</a>.
+        Not affiliated with MLB.
+      </p>
+      <p>Built by Lokaditya Hariharan · <a href="https://github.com/lokadityahariharan/pitch-selection" target="_blank" rel="noopener">Source on GitHub</a></p>
+    </footer>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

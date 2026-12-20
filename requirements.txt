@@ -1,0 +1,7 @@
+pybaseball>=2.2.7
+pandas>=2.2
+pyarrow
+numpy
+scipy
+scikit-learn>=1.5
+pytest
